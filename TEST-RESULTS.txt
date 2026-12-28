@@ -1,0 +1,28 @@
+Catch Up first test build — local synthetic verification, 28 December 2026
+Upstream: Dococvr/Abs-listening-party c6d69a9fa62a22d41b52e850d790985194b999ca
+Runtime: Node.js 24.24.0; Chromium 158.0.8127.0 (headless);
+Two independent browser contexts, 390 × 844 mobile viewport.
+
+PASS — syntax of server, Catch Up module and client.
+PASS — authenticated room creation and join; rejected unauthenticated and non-member access.
+PASS — correct book-specific ABS resume and shared listener position.
+PASS — stored checkpoint snapshot is not affected by another listener advancing.
+PASS — different audiobook has separate progress; no cross-book checkpoint.
+PASS — private persistent store contains no account passwords, session cookies or ABS tokens.
+PASS — restart followed by new login retained room, existing member and saved checkpoint.
+PASS — original live-room creation and host book selection remained functional.
+PASS — actual HTTP audio range response and both Catch Up route and script load.
+PASS — actual browser playback of a synthetic 15-second, three-track silent audio item.
+       Alice started at 1.0 seconds; Bob's saved endpoint was 7.0 seconds.
+       Bob advanced independently to 15.0 seconds after Alice selected him.
+       Alice crossed the 5-second track boundary and stopped at exactly
+       7.0 seconds in this test (track 2, offset 2.0; audio.paused = true).
+       Forward seek was clamped at 7.0; Play remained paused at the limit.
+       Clear limit enabled seeking to 15.0; Save & exit updated Alice's ABS progress.
+PASS — 390 px viewport had no horizontal overflow in the tested room screen.
+
+Limits: synthetic ABS endpoints and silent media, not a live ABS server.
+Actual iPhone Safari/Chrome/WebKit, screen lock/background suspension, real audiobook
+formats, host runtime, reverse proxy and real-user live mode playback remain to be tested.
+The included browser test can be rerun on another machine with Playwright and Chromium.
+Nothing deployed or pushed to GitHub. App has no runtime npm dependencies.

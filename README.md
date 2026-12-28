@@ -1,3 +1,5 @@
+> **Catch Up edition:** see [SETUP-CATCH-UP.md](SETUP-CATCH-UP.md) for the new persistent asynchronous room mode and public-host configuration. Original Live Party documentation follows.
+
 # Audiobookshelf Listening Party
 
 A small web app for listening to an Audiobookshelf audiobook together, in sync.

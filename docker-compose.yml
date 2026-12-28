@@ -1,13 +1,15 @@
 services:
   listening-party:
     build: .
-    container_name: abs-listening-party
     restart: unless-stopped
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     environment:
-      # Optional: pre-fill the Audiobookshelf server URL in the login form.
-      # Use the URL listeners' browsers/this server can reach, e.g.
-      # ABS_URL: "https://audiobooks.example.com"
-      ABS_URL: ""
+      ABS_URL: "${ABS_URL:?Set your Audiobookshelf URL in .env}"
+      PUBLIC_URL: "${PUBLIC_URL:-}"
       PORT: "8080"
+      CATCHUP_DATA_DIR: /app/data
+    volumes:
+      - catchup-data:/app/data
+volumes:
+  catchup-data:
