@@ -84,12 +84,22 @@ module.exports = function createCatchup({getSession,readBody,sendJson,absRequest
         const body=await readBody(req);const code=newCode();const r=rooms[code]={code,name:String(body.roomName||'Listening room').trim().slice(0,60)||'Listening room',scope:scope(s),members:{},createdAt:Date.now()};
         const m=join(r,s,body.name);return reply(200,{room:roomSummary(r,m)});
       }
-      const match=p.match(/^\/api\/catchup\/rooms\/([0-9a-f]{16})(?:\/(join|members|book|position|progress|checkpoint))?$/i);
+      const match=p.match(/^\/api\/catchup\/rooms\/([0-9a-f]{16})(?:\/(join|leave|members|book|position|progress|checkpoint))?$/i);
       if(!match)return reply(404,{error:'Not found'});
       const r=rooms[match[1].toUpperCase()];if(!r||r.scope!==scope(s))return reply(404,{error:'Room not found'});
       const action=match[2];
-      if(action==='join'&&req.method==='POST'){const body=await readBody(req);const m=join(r,s,body.name);return reply(200,{room:roomSummary(r,m)});}
+      if(action==='join'&&req.method==='POST'){const body=await readBody(req);if(rooms[r.code]!==r)return reply(404,{error:'Room not found'});const m=join(r,s,body.name);return reply(200,{room:roomSummary(r,m)});}
       const m=r.members[key];if(!m)return reply(403,{error:'Join this room first'});
+      const stillMember=()=>rooms[r.code]===r&&r.members[key]===m;
+      if(action==='leave'&&req.method==='POST'){
+        const body=await readBody(req);
+        if(!stillMember()||body.memberId!==m.id)return reply(409,{error:'Room membership changed. Open the room again.'});
+        // Membership mutation and file replacement are synchronous, with rollback on storage failure.
+        delete r.members[key];const deleted=Object.keys(r.members).length===0;
+        if(deleted)delete rooms[r.code];
+        try{save();}catch(e){rooms[r.code]=r;r.members[key]=m;throw e;}
+        return reply(200,{ok:true,deleted,memberCount:Object.keys(r.members).length});
+      }
       if(!action&&req.method==='GET')return reply(200,{room:roomSummary(r,m),members:memberList(r,m,null)});
       const bookId=String(url.searchParams.get('itemId')||'');
       if(action==='members'&&req.method==='GET'){
@@ -102,6 +112,7 @@ module.exports = function createCatchup({getSession,readBody,sendJson,absRequest
         const b=await loadBook(s,id);const bk=hash(id);
         return await withProgressLock(key+'\n'+bk,async()=>{
           const pos=await progress(s,id,b.duration);
+          if(!stillMember())return reply(403,{error:'Room membership ended'});
           if(!m.books[bk]&&Object.keys(m.books).length>=500)return reply(409,{error:'Book limit reached'});
           m.books[bk]={itemId:id,duration:b.duration,position:pos,updatedAt:Date.now()};save();
           return reply(200,{book:b,position:pos,members:memberList(r,m,bk)});
@@ -110,7 +121,7 @@ module.exports = function createCatchup({getSession,readBody,sendJson,absRequest
       if(action==='position'&&req.method==='GET'){
         const bk=hash(bookId),b=m.books[bk];if(!b)return reply(403,{error:'Open this book first'});
         return await withProgressLock(key+'\n'+bk,async()=>{
-          const pos=await progress(s,bookId,b.duration);if(differs(b.position,pos))remember(b,pos);
+          const pos=await progress(s,bookId,b.duration);if(!stillMember())return reply(403,{error:'Room membership ended'});remember(b,pos);
           return reply(200,{position:pos,members:memberList(r,m,bk)});
         });
       }
@@ -122,6 +133,7 @@ module.exports = function createCatchup({getSession,readBody,sendJson,absRequest
           // Do not write a position if ABS has moved since this client last read/saved.
           // ABS does not expose an atomic compare-and-set; check as close to PATCH as possible.
           const current=await progress(s,id,b.duration);
+          if(!stillMember())return reply(403,{error:'Room membership ended'});
           if(differs(current,body.expectedPosition)){
             if(differs(b.position,current))remember(b,current);
             return reply(200,{ok:false,conflict:true,absSaved:false,position:current,members:memberList(r,m,bk)});
@@ -132,12 +144,13 @@ module.exports = function createCatchup({getSession,readBody,sendJson,absRequest
           }
           const a=await absRequest(s,'PATCH',`/api/me/progress/${encodeURIComponent(id)}`,{currentTime:pos,duration:b.duration,progress:pos/b.duration}).catch(()=>({status:503}));
           if(a.status<200||a.status>=300)return reply(503,{error:'ABS did not confirm the save; refresh before retrying.'});
+          if(!stillMember())return reply(403,{error:'Room membership ended'});
           remember(b,pos);
           return reply(200,{ok:true,absSaved:true,position:pos,members:memberList(r,m,bk)});
         });
       }
       if(action==='checkpoint'&&req.method==='POST'){
-        const body=await readBody(req);const bk=hash(String(body.itemId||''));const own=m.books[bk];
+        const body=await readBody(req);if(!stillMember())return reply(403,{error:'Room membership ended'});const bk=hash(String(body.itemId||''));const own=m.books[bk];
         if(!own||typeof body.position!=='number'||!Number.isFinite(body.position))return reply(400,{error:'Open this book first'});
         const target=Object.values(r.members).find(x=>x.id===body.memberId&&x.id!==m.id);const b=target?.books[bk];
         if(!b||Math.abs(b.duration-own.duration)>1)return reply(409,{error:'No comparable checkpoint for this book'});
