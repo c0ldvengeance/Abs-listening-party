@@ -1,4 +1,4 @@
-<!doctype html><html lang="en-GB" data-skin="sleek"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Catch Up · Listening Party</title><style>
+<!doctype html><html lang="en-GB" data-skin="cosy"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Catch Up · Listening Party</title><style>
   /* ---------- Skins: same layout, different variables ---------- */
   :root, :root[data-skin="cosy"]{
     --bg:#f3e9d7; --bg2:#eadfc8; --card:#fffaf0; --card2:#f7ecd9; --inset:#efe2cb;
@@ -17,6 +17,15 @@
     --font:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
     --font-body:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
     --btn-radius:999px; --cover-radius:8px; --texture:radial-gradient(ellipse at 50% -10%,rgba(30,215,96,.14),transparent 55%);
+  }
+  :root[data-skin="mint"]{
+    --bg:#0c0c0e; --bg2:#121216; --card:#18181d; --card2:#212129; --inset:#26262f;
+    --text:#f4f4f6; --muted:#a7a7b3; --accent:#9eead2; --accent2:#72d6bd; --on-accent:#06130a;
+    --sage:#1ed760; --ok:#1ed760; --bad:#f15e6c; --border:#2c2c35;
+    --radius:16px; --radius-sm:10px; --shadow:0 12px 34px rgba(0,0,0,.55);
+    --font:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+    --font-body:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+    --btn-radius:999px; --cover-radius:8px; --texture:radial-gradient(ellipse at 42% -20%,#28453e 0%,transparent 60%);
   }
   :root[data-skin="minimal"]{
     --bg:#fbfbf9; --bg2:#f4f4f1; --card:#ffffff; --card2:#f6f6f3; --inset:#efefeb;
@@ -53,6 +62,7 @@
   .swatch[data-set-skin="cosy"]{background:linear-gradient(135deg,#f3e9d7 50%,#b45f2d 50%)}
   .swatch[data-set-skin="sleek"]{background:linear-gradient(135deg,#121216 50%,#1ed760 50%)}
   .swatch[data-set-skin="minimal"]{background:linear-gradient(135deg,#ffffff 50%,#1d1d1b 50%)}
+  .swatch[data-set-skin="mint"]{background:linear-gradient(135deg,#121216 50%,#9eead2 50%)}
   .swatch.active{border-color:var(--accent);box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--accent)}
   /* room header */
   .roomhead{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
@@ -134,9 +144,16 @@
     .code{font-size:1.7rem}
   }
 </style><style>
-:root[data-skin="sleek"]{--accent:#9eead2;--accent2:#72d6bd;--texture:radial-gradient(ellipse at 42% -20%,#28453e 0%,transparent 60%)}
 nav{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}.tab{padding:10px 16px;border:1px solid var(--border);border-radius:999px;color:var(--text);text-decoration:none;font-weight:700}.tab.current{background:var(--accent);color:var(--on-accent);border-color:transparent}.room-actions{display:flex;gap:8px;flex-wrap:wrap}.room-actions button{flex:1}.room-row,.listener{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--border)}.listener:last-child,.room-row:last-child{border-bottom:0}.listener .info{flex:1;min-width:0}.listener .info strong{display:block;overflow-wrap:anywhere}.listener .pstat{font-size:.84rem;color:var(--muted)}.mini-bar{height:5px;border-radius:20px;background:var(--inset);margin-top:7px;overflow:hidden}.mini-bar i{display:block;height:100%;background:var(--accent2)}.listener button{min-width:91px;padding:10px 12px;font-size:.86rem}.chosen{outline:2px solid var(--accent2);outline-offset:4px;border-radius:10px}.target{border:1px solid var(--accent2);background:var(--card2);border-radius:var(--radius-sm);padding:12px 14px;margin:12px 0}.target strong{display:block;color:var(--accent)}.targetrow{display:flex;align-items:center;gap:10px}.targetrow>div{flex:1}.targetrow button{padding:8px 12px}.timeline{position:relative;margin:12px 0 0}.timeline #seek{margin:0}.stopmark{position:absolute;top:-3px;bottom:0;pointer-events:none;width:2px;background:#ffb574;z-index:2}.stopmark:before{content:'◆';font-size:.85rem;color:#ffb574;position:absolute;left:-5px;top:-7px}.items-wrap{max-height:440px;overflow:auto}.item{width:100%;text-align:left;background:var(--card2);color:var(--text);border:1px solid var(--border);padding:12px;font-weight:500;min-height:80px}.item small{display:block;color:var(--muted);margin-top:5px}.coverwrap,#cover{width:128px;height:128px}.code{letter-spacing:.08em;font-size:1.45rem;overflow-wrap:anywhere}.small{font-size:.82rem}.status{min-height:1.2em;color:var(--muted);font-size:.88rem}.setup{border:1px solid #ffb574;padding:12px;border-radius:10px;color:#ffb574}.room-title{margin:0 0 8px}audio{display:none}a{color:var(--accent)}#chapterNow{max-height:3em;overflow:hidden}.title-line{display:flex;justify-content:space-between;align-items:center;gap:10px}.title-line h2{margin:0}.title-line button{font-size:.85rem;padding:8px 12px}.top-note{margin-top:8px}#roomCard,#activeRoom{scroll-margin:20px}.picker-controls{align-items:end}.mode-note{margin-bottom:0}@media(max-width:600px){.bookhead{flex-direction:row;text-align:left;gap:12px}.coverwrap,#cover{width:96px;height:96px}#bookTitle{font-size:1.25rem}.card{padding:15px}.room-actions button{min-width:110px}.listener button{min-width:84px}.code{font-size:1.2rem}.wrap{padding:18px 12px 40px}} </style></head>
-<body><div class="wrap"><header><div><h1>🎧 Listening <span class="amp">Party</span></h1><p class="tagline">One book club. Two ways to listen.</p><p id="whoami" class="muted"></p></div></header>
+<body><div class="wrap"><header><div><h1>🎧 Listening <span class="amp">Party</span></h1><p class="tagline">One book club. Two ways to listen.</p><p id="whoami" class="muted"></p></div>
+<div class="skins" role="group" aria-label="Choose a skin">
+      <span class="lbl">Skin</span>
+      <button type="button" class="swatch" data-set-skin="cosy" title="Cosy book-club" aria-label="Cosy book-club skin"></button>
+      <button type="button" class="swatch" data-set-skin="sleek" title="Sleek dark player" aria-label="Sleek dark player skin"></button>
+      <button type="button" class="swatch" data-set-skin="minimal" title="Clean minimal" aria-label="Clean minimal skin"></button>
+      <button type="button" class="swatch" data-set-skin="mint" title="Mint Catch Up" aria-label="Mint Catch Up skin"></button>
+    </div>
+</header>
 <nav aria-label="Listening mode"><a class="tab" href="/">Live Party</a><a class="tab current" href="/catch-up" aria-current="page">Catch Up</a></nav>
 <section id="setup" class="setup hidden">Catch Up needs the host to set <code>ABS_URL</code>. Please see the included setup guide.</section>
 <section id="loginCard" class="card hidden"><h2>Sign in to Audiobookshelf</h2><p class="muted">Use your own account. Your password is not saved by this app.</p><form id="loginForm"><label for="username">Username</label><input id="username" autocomplete="username" required><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required><p class="err" id="loginErr"></p><button id="loginBtn">Sign in</button></form></section>
@@ -147,4 +164,32 @@ nav{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}.tab{padding:10px 16px;bor
 <div class="timeline"><input id="seek" class="slider" type="range" min="0" max="1000" value="0" aria-label="Playback position"><span id="stopmark" class="stopmark hidden"></span></div><div class="times"><span id="tNow">0:00</span><span id="tLeft">−0:00</span><span id="tDur">0:00</span></div><div class="controls"><button id="backBtn" class="skip secondary" aria-label="Back 30 seconds">−30s</button><button id="playBtn" aria-label="Play">▶</button><button id="fwdBtn" class="skip secondary" aria-label="Forward 30 seconds">+30s</button><div class="speedwrap"><label for="speedSel">Speed</label><select id="speedSel"><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>1.75</option><option>2</option><option>2.5</option><option>3</option></select></div><div class="volumewrap"><button id="muteBtn" class="secondary" aria-label="Mute">🔊</button><input id="volume" class="slider" type="range" min="0" max="100" value="100" aria-label="Volume"><span id="volumePct">100%</span></div></div><p id="playerStatus" class="status" aria-live="polite"></p><audio id="audio" preload="metadata"></audio><details><summary>Chapters</summary><ul id="chapters"></ul></details></div>
 <div class="card" id="listenersCard"><div class="title-line"><h2>Listeners</h2><button class="secondary" id="refreshBtn">Refresh</button></div><p class="muted" id="listenerHint">Choose a book to see everyone's saved position for it. Tap a listener ahead of you to lock their point.</p><div id="listeners"></div></div>
 <div class="card" id="pickerCard"><div class="title-line"><h2>Choose your book</h2><button id="togglePicker" class="secondary hidden">Change book</button></div><div id="picker"><div class="picker-controls"><div><label for="librarySel">Library</label><select id="librarySel"></select></div><div><label for="searchBox">Search title or author</label><input id="searchBox" placeholder="Search…"></div></div><div class="items-wrap"><div id="items"></div></div><div class="row"><button id="prevPage" class="secondary">Previous</button><span id="pageInfo" class="small" style="text-align:center"></span><button id="nextPage" class="secondary">Next</button></div></div><p id="pickerErr" class="err"></p></div></section><footer class="muted small">Catch Up shares saved positions with room members, not credentials. The selected checkpoint stays fixed until you clear it or choose another.</footer></div>
+<script>
+// Shared skin switcher: cosy / sleek / minimal / mint. A manual pick is saved and
+// wins; until then the skin follows the browser/OS colour scheme
+// (dark -> sleek, light -> cosy) and updates live if that changes.
+(function initSkin() {
+  const skins = ['cosy','sleek','minimal','mint'];
+  const mq = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
+  let saved = null;
+  try { saved = localStorage.getItem('party-skin'); } catch(e) {}
+  let manual = skins.includes(saved);
+  const apply = (name, isManual) => {
+    if (!skins.includes(name)) name = 'cosy';
+    document.documentElement.dataset.skin = name;
+    document.querySelectorAll('[data-set-skin]').forEach(b =>
+      { const active = b.dataset.setSkin === name; b.classList.toggle('active', active); b.setAttribute('aria-pressed', String(active)); });
+    if (isManual) {
+      manual = true;
+      try { localStorage.setItem('party-skin', name); } catch(e) {}
+    }
+  };
+  document.querySelectorAll('[data-set-skin]').forEach(b =>
+    b.onclick = () => apply(b.dataset.setSkin, true));
+  const fromBrowser = () => (mq && mq.matches) ? 'sleek' : 'cosy';
+  if (mq && mq.addEventListener) mq.addEventListener('change', () => { if (!manual) apply(fromBrowser()); });
+  window.addEventListener('storage', e => { if (e.key === 'party-skin') { manual = skins.includes(e.newValue); apply(manual ? e.newValue : fromBrowser()); } });
+  apply(manual ? saved : fromBrowser());
+})();
+</script>
 <script src="/catchup-client.js" defer></script></body></html>
