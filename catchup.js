@@ -40,8 +40,19 @@ module.exports = function createCatchup({getSession,readBody,sendJson,absRequest
     const a=await absRequest(s,'GET',`/api/me/progress/${encodeURIComponent(id)}`);
     if(a.status===404)return 0;
     if(a.status!==200)throw new Error('Could not read your ABS progress');
-    return bounded(Number(a.json?.currentTime)||0,d);
+    const pos=Number(a.json?.currentTime);
+    if(a.json?.currentTime==null||!Number.isFinite(pos))throw new Error('Invalid ABS progress');
+    return bounded(pos,d);
   }
+  // Serialise same-account/book reads and guarded writes across Catch Up rooms.
+  const progressLocks=new Map();
+  function withProgressLock(key,fn){
+    const next=(progressLocks.get(key)||Promise.resolve()).catch(()=>{}).then(fn);
+    progressLocks.set(key,next);
+    return next.finally(()=>{if(progressLocks.get(key)===next)progressLocks.delete(key);});
+  }
+  const differs=(a,b)=>Math.abs(a-b)>0.05;
+  function remember(b,pos){b.position=pos;b.updatedAt=Date.now();save();}
   // The upstream server authenticates every audio request. Use only a host-configured
   // ABS instance for persistent rooms, not visitor-supplied proxy destinations.
   return async function handle(req,res,url) {
@@ -59,7 +70,7 @@ module.exports = function createCatchup({getSession,readBody,sendJson,absRequest
         const body=await readBody(req);const code=newCode();const r=rooms[code]={code,name:String(body.roomName||'Listening room').trim().slice(0,60)||'Listening room',scope:scope(s),members:{},createdAt:Date.now()};
         const m=join(r,s,body.name);return reply(200,{room:roomSummary(r,m)});
       }
-      const match=p.match(/^\/api\/catchup\/rooms\/([0-9a-f]{16})(?:\/(join|members|book|progress|checkpoint))?$/i);
+      const match=p.match(/^\/api\/catchup\/rooms\/([0-9a-f]{16})(?:\/(join|members|book|position|progress|checkpoint))?$/i);
       if(!match)return reply(404,{error:'Not found'});
       const r=rooms[match[1].toUpperCase()];if(!r||r.scope!==scope(s))return reply(404,{error:'Room not found'});
       const action=match[2];
@@ -74,19 +85,42 @@ module.exports = function createCatchup({getSession,readBody,sendJson,absRequest
       }
       if(action==='book'&&req.method==='POST'){
         const body=await readBody(req);const id=String(body.itemId||'');if(!id||id.length>200)return reply(400,{error:'Book required'});
-        const b=await loadBook(s,id);const pos=await progress(s,id,b.duration);const bk=hash(id);
-        if(!m.books[bk]&&Object.keys(m.books).length>=500)return reply(409,{error:'Book limit reached'});
-        m.books[bk]={itemId:id,duration:b.duration,position:pos,updatedAt:Date.now()};save();
-        return reply(200,{book:b,position:pos,members:memberList(r,m,bk)});
+        const b=await loadBook(s,id);const bk=hash(id);
+        return await withProgressLock(key+'\n'+bk,async()=>{
+          const pos=await progress(s,id,b.duration);
+          if(!m.books[bk]&&Object.keys(m.books).length>=500)return reply(409,{error:'Book limit reached'});
+          m.books[bk]={itemId:id,duration:b.duration,position:pos,updatedAt:Date.now()};save();
+          return reply(200,{book:b,position:pos,members:memberList(r,m,bk)});
+        });
+      }
+      if(action==='position'&&req.method==='GET'){
+        const bk=hash(bookId),b=m.books[bk];if(!b)return reply(403,{error:'Open this book first'});
+        return await withProgressLock(key+'\n'+bk,async()=>{
+          const pos=await progress(s,bookId,b.duration);if(differs(b.position,pos))remember(b,pos);
+          return reply(200,{position:pos,members:memberList(r,m,bk)});
+        });
       }
       if(action==='progress'&&req.method==='POST'){
         const body=await readBody(req);const id=String(body.itemId||'');const bk=hash(id);const b=m.books[bk];
-        if(!b||typeof body.position!=='number'||!Number.isFinite(body.position))return reply(400,{error:'Open the book and provide a valid position'});
+        if(!b||typeof body.position!=='number'||!Number.isFinite(body.position)||typeof body.expectedPosition!=='number'||!Number.isFinite(body.expectedPosition))return reply(400,{error:'Refresh Catch Up; a valid position and baseline are required.'});
         const pos=bounded(body.position,b.duration);
-        // Save exact room progress even if ABS temporarily fails; make the failure visible.
-        b.position=pos;b.updatedAt=Date.now();save();
-        const a=await absRequest(s,'PATCH',`/api/me/progress/${encodeURIComponent(id)}`,{currentTime:pos,duration:b.duration,progress:pos/b.duration}).catch(()=>({status:503}));
-        return reply(200,{ok:true,absSaved:a.status>=200&&a.status<300,position:pos,members:memberList(r,m,bk)});
+        return await withProgressLock(key+'\n'+bk,async()=>{
+          // Do not write a position if ABS has moved since this client last read/saved.
+          // ABS does not expose an atomic compare-and-set; check as close to PATCH as possible.
+          const current=await progress(s,id,b.duration);
+          if(differs(current,body.expectedPosition)){
+            if(differs(b.position,current))remember(b,current);
+            return reply(200,{ok:false,conflict:true,absSaved:false,position:current,members:memberList(r,m,bk)});
+          }
+          if(!differs(pos,current)){
+            if(differs(b.position,current))remember(b,current);
+            return reply(200,{ok:true,absSaved:true,position:current,members:memberList(r,m,bk)});
+          }
+          const a=await absRequest(s,'PATCH',`/api/me/progress/${encodeURIComponent(id)}`,{currentTime:pos,duration:b.duration,progress:pos/b.duration}).catch(()=>({status:503}));
+          if(a.status<200||a.status>=300)return reply(503,{error:'ABS did not confirm the save; refresh before retrying.'});
+          remember(b,pos);
+          return reply(200,{ok:true,absSaved:true,position:pos,members:memberList(r,m,bk)});
+        });
       }
       if(action==='checkpoint'&&req.method==='POST'){
         const body=await readBody(req);const bk=hash(String(body.itemId||''));const own=m.books[bk];
