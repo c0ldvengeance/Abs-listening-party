@@ -19,16 +19,30 @@ module.exports = function createCatchup({getSession,readBody,sendJson,absRequest
   function save() {
     const tmp=file+'.tmp'; fs.writeFileSync(tmp,JSON.stringify({version:1,rooms},null,2),{mode:0o600}); fs.renameSync(tmp,file);
   }
+  // Stable per-room colours, including rooms from earlier builds. The golden
+  // angle spreads consecutive colours apart; alternating lightness helps contrast.
+  const colours=Array.from({length:50},(_,i)=>`hsl(${Math.round((215+i*137.508)%360)}, 78%, ${i%2?54:60}%)`);
+  function ensureColours(r){
+    const used=new Set(),missing=[];
+    for(const member of Object.values(r.members)){
+      if(colours.includes(member.color)&&!used.has(member.color))used.add(member.color);
+      else missing.push(member);
+    }
+    for(const member of missing){const color=colours.find(c=>!used.has(c));if(color){member.color=color;used.add(color);}}
+    return missing.length>0;
+  }
+  let migrated=false;for(const r of Object.values(rooms))if(ensureColours(r))migrated=true;
+  if(migrated)save();
   function join(r,s,name) {
     const key=identity(s); let member=r.members[key];
-    if (!member) {if(Object.keys(r.members).length>=50)throw new Error('Room is full');member=r.members[key]={id:crypto.randomBytes(12).toString('hex'),name:safeName(name,s),books:{},joinedAt:Date.now()};save();}
+    if (!member) {if(Object.keys(r.members).length>=50)throw new Error('Room is full');member=r.members[key]={id:crypto.randomBytes(12).toString('hex'),name:safeName(name,s),books:{},joinedAt:Date.now()};ensureColours(r);save();}
     else if(name && member.name!==safeName(name,s)){member.name=safeName(name,s);save();}
     return member;
   }
   const roomSummary=(r,m)=>({code:r.code,name:r.name,memberId:m.id,memberCount:Object.keys(r.members).length});
   const memberList=(r,m,bookKey)=>Object.values(r.members).map(x=>{
     const b=bookKey?x.books[bookKey]:null;
-    return {id:x.id,name:x.name,you:x.id===m.id,position:b?b.position:null,updatedAt:b?b.updatedAt:null};
+    return {id:x.id,name:x.name,you:x.id===m.id,color:x.color||null,position:b?b.position:null,updatedAt:b?b.updatedAt:null};
   });
   async function loadBook(s,id) {
     const a=await absRequest(s,'GET',`/api/items/${encodeURIComponent(id)}?expanded=1`);
