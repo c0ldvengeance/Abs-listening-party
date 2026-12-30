@@ -1,0 +1,68 @@
+name: Catch Up checks and deployment package
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-and-package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out exact commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js 24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - name: Check JavaScript syntax
+        run: |
+          node --check server.js
+          node --check catchup.js
+          node --check public/catchup-client.js
+      - name: Run synthetic ABS and client regressions
+        run: |
+          node tests/catchup.test.js --api-only
+          node tests/catchup-client-progress.test.js
+      - name: Package validated runtime
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          archive="dist/catch-up-${GITHUB_SHA}.zip"
+          # Archive only reviewed, tracked runtime files, never host state or credentials.
+          git archive --format=zip --output="$archive" "$GITHUB_SHA" -- server.js catchup.js package.json public
+          python3 - "$archive" <<'PY'
+          import sys, zipfile
+          from pathlib import PurePosixPath
+          expected = {'server.js', 'catchup.js', 'package.json', 'public/index.html', 'public/catchup.html', 'public/catchup-client.js'}
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              files = [entry.filename for entry in z.infolist() if not entry.is_dir()]
+              assert expected <= set(files), 'Required runtime files are missing'
+              assert len(files) == len(set(files)), 'Duplicate archive path'
+              for entry in z.infolist():
+                  p = PurePosixPath(entry.filename)
+                  assert not p.is_absolute() and '..' not in p.parts, 'Unsafe archive path'
+                  assert all(not part.startswith('.') for part in p.parts), 'Hidden file in archive'
+                  assert p.parts[0] in {'server.js','catchup.js','package.json','public'}, 'Unexpected archive path'
+                  assert (entry.external_attr >> 16) & 0o170000 != 0o120000, 'Symlink in archive'
+              assert z.testzip() is None, 'ZIP integrity check failed'
+          PY
+          sha256sum "$archive" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Upload the tested ZIP
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: dist/catch-up-${{ github.sha }}.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 30
