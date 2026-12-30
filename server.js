@@ -225,7 +225,7 @@ function absStream(session, absPath, req, res, retried) {
   });
   upstream.on('timeout', () => upstream.destroy(new Error('timeout')));
   upstream.on('error', () => { if (!res.headersSent) sendJson(res, 502, { error: 'could not reach Audiobookshelf' }); else res.end(); });
-  req.on('close', () => upstream.destroy());
+  res.on('close', () => { if (!res.writableEnded) upstream.destroy(); });
   upstream.end();
 }
 // Cover proxy. Ask ABS for an explicit JPEG at a bounded width: with no
@@ -272,7 +272,7 @@ function absCover(session, itemId, width, req, res, state) {
     if (state.attempt === 0 && !res.headersSent) return absCover(session, itemId, width, req, res, { attempt: 1, refreshed: state.refreshed });
     if (!res.headersSent) sendJson(res, 502, { error: 'could not reach Audiobookshelf' }); else res.end();
   });
-  req.on('close', () => upstream.destroy());
+  res.on('close', () => { if (!res.writableEnded) upstream.destroy(); });
   upstream.end();
 }
 function normalizeBook(item) {
@@ -382,18 +382,23 @@ setInterval(() => {
 }, 10 * 60 * 1000).unref();
 
 /* ---------- HTTP server ---------- */
+const catchup = require('./catchup')({getSession,readBody,sendJson,absRequest,normalizeBook,defaultAbsUrl:DEFAULT_ABS_URL});
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   const p = url.pathname;
   try {
-    if (p === '/' || p === '/index.html') {
-      const file = path.join(PUBLIC_DIR, 'index.html');
+    if (p === '/' || p === '/index.html' || p === '/catch-up' || p === '/catch-up/') {
+      const file = path.join(PUBLIC_DIR, p.startsWith('/catch-up') ? 'catchup.html' : 'index.html');
       fs.readFile(file, (err, data) => {
         if (err) { res.writeHead(500); return res.end('index.html missing'); }
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
         res.end(data);
       });
       return;
+    }
+    if (p === '/catchup-client.js' && req.method === 'GET') {
+      res.writeHead(200, {'Content-Type':'application/javascript; charset=utf-8','Cache-Control':'no-cache'});
+      return fs.createReadStream(path.join(PUBLIC_DIR,'catchup-client.js')).pipe(res);
     }
     // When ABS_URL is set by the host, the server is locked to that one
     // Audiobookshelf: visitors never see it and cannot point the party
@@ -422,7 +427,7 @@ const server = http.createServer(async (req, res) => {
       }
       loginFails.delete(ip);
       const sid = rand(24);
-      sessions.set(sid, { sid, absUrl: base, token: tokens.accessToken, refreshToken: tokens.refreshToken, username: (r.json.user && r.json.user.username) || username, createdAt: Date.now(), refreshPromise: null });
+      sessions.set(sid, { sid, absUrl: base, token: tokens.accessToken, refreshToken: tokens.refreshToken, username: (r.json.user && r.json.user.username) || username, userId: r.json.user?.id || null, createdAt: Date.now(), refreshPromise: null });
       const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
       return sendJson(res, 200, { username: sessions.get(sid).username, ...(DEFAULT_ABS_URL ? {} : { absUrl: base }) },
         { 'Set-Cookie': `lp_session=${sid}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${7 * 24 * 3600}${secure}` });
@@ -436,6 +441,8 @@ const server = http.createServer(async (req, res) => {
       const s = getSession(req);
       return s ? sendJson(res, 200, { username: s.username, ...(DEFAULT_ABS_URL ? {} : { absUrl: s.absUrl }) }) : sendJson(res, 401, { error: 'not logged in' });
     }
+
+    if (await catchup(req,res,url)) return;
 
     // Everything below needs a session
     const session = getSession(req);
